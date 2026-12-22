@@ -54,3 +54,11 @@ def test_invalid_ind():
     """Invalid input for pauli operator index."""
     with pytest.raises(ValueError, match=r"Invalid Pauli operator index provided"):
         pauli(4)
+
+
+def test_pauli_list_sparse():
+    """A list with the sparse flag gives the same tensor product as without it."""
+    result = pauli(["X", "Y", "Z"], True)
+
+    assert issparse(result)
+    np.testing.assert_array_equal(result.toarray(), pauli(["X", "Y", "Z"]))

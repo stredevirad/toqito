@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from scipy import sparse
 
 from toqito.matrix_ops import tensor
 from toqito.matrix_ops.tensor import _kron
@@ -129,3 +130,27 @@ def test_kron_preserves_ndarray_subclasses(mat_a):
     plain = np.array([[1.0, 0.0], [0.0, 1.0]])
 
     assert type(_kron(mat_a, plain)) is type(np.kron(mat_a, plain))
+
+
+@pytest.mark.parametrize("mat_b_type", [sparse.csr_array, sparse.csr_matrix, np.array])
+def test_tensor_sparse(mat_b_type):
+    """A sparse operand gives the Kronecker product of the matrices, as a sparse matrix."""
+    mat_a, mat_b = np.array([[0, 1], [1, 0]]), np.array([[1, 2, 0], [0, 3, 4]])
+    result = tensor(sparse.csr_array(mat_a), mat_b_type(mat_b))
+
+    assert sparse.issparse(result)
+    np.testing.assert_array_equal(result.toarray(), np.kron(mat_a, mat_b))
+
+
+def test_tensor_sparse_with_scalar():
+    """A scalar still scales a sparse matrix."""
+    mat = np.array([[1, 2], [3, 4]])
+
+    np.testing.assert_array_equal(tensor(sparse.csr_array(mat), 2.5).toarray(), 2.5 * mat)
+
+
+def test_tensor_numpy_integer():
+    """A NumPy integer is a number of copies, like a Python integer, and not a scalar factor."""
+    mat = np.array([[1, 2], [3, 4]])
+
+    np.testing.assert_array_equal(tensor(mat, np.int64(3)), np.kron(np.kron(mat, mat), mat))

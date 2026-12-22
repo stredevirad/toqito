@@ -1,6 +1,7 @@
 """Tensor product operation calculates the tensor product between vectors or matrices."""
 
 import numpy as np
+from scipy import sparse
 
 
 def _kron(mat_a: np.ndarray, mat_b: np.ndarray) -> np.ndarray:
@@ -12,10 +13,13 @@ def _kron(mat_a: np.ndarray, mat_b: np.ndarray) -> np.ndarray:
     copied.
 
     The `type(...) is not np.ndarray` test is deliberately stricter than `isinstance`. Subclasses
-    such as `np.matrix` and masked arrays, along with scipy sparse operands, are handed to
-    `numpy.kron` so that its `subok` wrapping and the sparse return types are preserved.
+    such as `np.matrix` and masked arrays are handed to `numpy.kron` so that its `subok` wrapping is
+    preserved. Sparse matrices go to `scipy.sparse.kron`, because `numpy.kron` takes them for scalars.
     """
     if type(mat_a) is not np.ndarray or type(mat_b) is not np.ndarray:
+        # `scipy.sparse.kron` does not accept a scalar as the other operand, `numpy.kron` does.
+        if (sparse.issparse(mat_a) or sparse.issparse(mat_b)) and np.ndim(mat_a) and np.ndim(mat_b):
+            return sparse.kron(mat_a, mat_b, format="csr")
         return np.kron(mat_a, mat_b)
 
     if mat_a.ndim == 2 and mat_b.ndim == 2:
@@ -81,7 +85,7 @@ def tensor(*args: np.ndarray | int | list[np.ndarray]) -> np.ndarray:
             - np.ndarray, int: A numpy array and an integer.
 
     Returns:
-        The computed tensor product.
+        The computed tensor product, as a sparse matrix if one of the operands is sparse.
 
     Raises:
         ValueError: Input must be a vector or matrix.
@@ -173,7 +177,7 @@ def tensor(*args: np.ndarray | int | list[np.ndarray]) -> np.ndarray:
         return result
 
     # Tensor product one matrix `n` times with itself.
-    if len(args) == 2 and isinstance(args[1], int):
+    if len(args) == 2 and isinstance(args[1], (int, np.integer)):
         num_tensor = args[1]
         if num_tensor == 0:
             return np.eye(1, dtype=args[0].dtype)
